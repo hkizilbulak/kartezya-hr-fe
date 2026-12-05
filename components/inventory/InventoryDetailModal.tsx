@@ -82,6 +82,32 @@ const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({ show, onHid
 
   if (!item) return null;
 
+  const getCompanyName = (employee: any): string => {
+    if (!employee) return '-';
+    if (employee.work_information?.company_name) {
+      return employee.work_information.company_name;
+    }
+    const workInfos = employee.employee_work_information;
+    if (Array.isArray(workInfos) && workInfos.length > 0) {
+      const active = workInfos.find((w: any) => !w.end_date) || workInfos[0];
+      if (active?.company?.name) return active.company.name;
+    }
+    return '-';
+  };
+
+  const getDepartmentName = (employee: any): string | null => {
+    if (!employee) return null;
+    if (employee.work_information?.department_name) {
+      return employee.work_information.department_name;
+    }
+    const workInfos = employee.employee_work_information;
+    if (Array.isArray(workInfos) && workInfos.length > 0) {
+      const active = workInfos.find((w: any) => !w.end_date) || workInfos[0];
+      if (active?.department?.name) return active.department.name;
+    }
+    return null;
+  };
+
   const getStatusBadgeVariant = (status: string) => {
     switch (status) {
       case InventoryItemStatus.IN_USE: return 'success';
@@ -195,7 +221,9 @@ const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({ show, onHid
                   Zimmet Tarihi
                 </span>
                 <span className="fw-semibold text-dark fs-6 mt-auto">
-                  {item.assignment_date ? new Date(item.assignment_date).toLocaleDateString('tr-TR') : '-'}
+                  {(item.assignment_date || histories[0]?.assignment_date)
+                    ? new Date((item.assignment_date || histories[0]?.assignment_date) as string).toLocaleDateString('tr-TR')
+                    : '-'}
                 </span>
               </div>
             </Col>
@@ -242,6 +270,7 @@ const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({ show, onHid
                 <thead className="table-light small">
                   <tr>
                     <th>Çalışan</th>
+                    <th>Şirket</th>
                     <th>İşlem</th>
                     <th>Zimmet Tarihi</th>
                     <th>İade Tarihi</th>
@@ -250,7 +279,9 @@ const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({ show, onHid
                   </tr>
                 </thead>
                 <tbody className="small">
-                  {histories.map((h, idx) => (
+                  {histories.map((h, idx) => {
+                    const deptName = getDepartmentName(h.employee);
+                    return (
                     <tr key={h.id || idx}>
                       <td>
                         {h.employee ? (
@@ -260,9 +291,9 @@ const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({ show, onHid
                             </div>
                             <div>
                               <div className="fw-semibold text-dark">{h.employee.first_name} {h.employee.last_name}</div>
-                              {(h.employee.work_information?.department_name || (h.employee as any).employee_work_information?.[0]?.department?.name) && (
+                              {deptName && (
                                 <div className="text-muted" style={{ fontSize: '0.75rem' }}>
-                                  {h.employee.work_information?.department_name || (h.employee as any).employee_work_information?.[0]?.department?.name}
+                                  {deptName}
                                 </div>
                               )}
                             </div>
@@ -271,6 +302,7 @@ const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({ show, onHid
                           <span className="text-muted">-</span>
                         )}
                       </td>
+                      <td>{getCompanyName(h.employee)}</td>
                       <td>{getActionBadge(h.action)}</td>
                       <td>{h.assignment_date ? new Date(h.assignment_date).toLocaleDateString('tr-TR') : '-'}</td>
                       <td>
@@ -291,7 +323,8 @@ const InventoryDetailModal: React.FC<InventoryDetailModalProps> = ({ show, onHid
                         {h.notes || '-'}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </Table>
             </div>

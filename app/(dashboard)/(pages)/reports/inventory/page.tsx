@@ -84,6 +84,41 @@ const InventoryReportPage = () => {
     setFilters({ ...filters, [e.target.name]: e.target.value });
   };
 
+  const getCompanyName = (employee: any): string => {
+    if (!employee) return '-';
+    if (employee.work_information?.company_name) {
+      return employee.work_information.company_name;
+    }
+    const workInfos = employee.employee_work_information;
+    if (Array.isArray(workInfos) && workInfos.length > 0) {
+      const active = workInfos.find((w: any) => !w.end_date) || workInfos[0];
+      if (active?.company?.name) return active.company.name;
+    }
+    return '-';
+  };
+
+  const getDisplayAssignment = (item: any) => {
+    if (item.employee) {
+      return {
+        employee: item.employee,
+        isLastUser: false,
+        assignmentDate: item.assignment_date,
+        returnDate: null as string | null,
+      };
+    }
+    const histories = Array.isArray(item.histories) ? item.histories : [];
+    const lastWithEmployee = histories.find((h: any) => h.employee);
+    if (lastWithEmployee) {
+      return {
+        employee: lastWithEmployee.employee,
+        isLastUser: true,
+        assignmentDate: lastWithEmployee.assignment_date,
+        returnDate: lastWithEmployee.return_date || null,
+      };
+    }
+    return null;
+  };
+
   const handleExport = async () => {
     if (items.length === 0) return;
     
@@ -91,26 +126,32 @@ const InventoryReportPage = () => {
     const worksheet = workbook.addWorksheet('Envanter Raporu');
     
     worksheet.columns = [
-      { header: 'Çalışan', key: 'employee', width: 25 },
-      { header: 'Çalıştığı Şirket', key: 'company', width: 20 },
+      { header: 'Çalışan', key: 'employee', width: 28 },
+      { header: 'Çalıştığı Şirket', key: 'company', width: 22 },
       { header: 'Cihaz Türü', key: 'device_type', width: 20 },
       { header: 'Marka', key: 'brand', width: 15 },
       { header: 'Model', key: 'model', width: 20 },
       { header: 'Seri No', key: 'serial_number', width: 25 },
       { header: 'Zimmet Tarihi', key: 'assignment_date', width: 15 },
+      { header: 'İade Tarihi', key: 'return_date', width: 15 },
       { header: 'Durum', key: 'status', width: 15 },
       { header: 'Notlar', key: 'notes', width: 30 }
     ];
 
     items.forEach(item => {
+      const display = getDisplayAssignment(item);
+      const empName = display?.employee
+        ? `${display.employee.first_name} ${display.employee.last_name}${display.isLastUser ? ' (Son Kullanıcı)' : ''}`
+        : 'Atanmamış';
       worksheet.addRow({
-        employee: item.employee ? `${item.employee.first_name} ${item.employee.last_name}` : 'Atanmamış',
-        company: item.employee?.work_information?.company_name || item.employee?.employee_work_information?.[0]?.company?.name || '-',
+        employee: empName,
+        company: getCompanyName(display?.employee),
         device_type: item.device_type,
         brand: item.brand,
         model: item.model,
         serial_number: item.serial_number || '-',
-        assignment_date: item.assignment_date ? new Date(item.assignment_date).toLocaleDateString('tr-TR') : '-',
+        assignment_date: display?.assignmentDate ? new Date(display.assignmentDate).toLocaleDateString('tr-TR') : '-',
+        return_date: display?.returnDate ? new Date(display.returnDate).toLocaleDateString('tr-TR') : '-',
         status: getStatusText(item.status),
         notes: item.notes || '-'
       });
@@ -253,30 +294,46 @@ const InventoryReportPage = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((item) => (
+                  {items.map((item) => {
+                    const display = getDisplayAssignment(item);
+                    return (
                     <tr key={item.id}>
                       <td className="ps-4">
-                        {item.employee ? (
+                        {display?.employee ? (
                           <div className="d-flex align-items-center">
                             <div className="bg-light rounded-circle p-2 me-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }}>
                               <span className="fw-bold" style={{ fontSize: '0.8rem' }}>
-                                {item.employee.first_name.charAt(0)}{item.employee.last_name.charAt(0)}
+                                {display.employee.first_name?.charAt(0)}{display.employee.last_name?.charAt(0)}
                               </span>
                             </div>
                             <div>
-                              <div className="fw-medium text-dark">{item.employee.first_name} {item.employee.last_name}</div>
-                              {item.employee.department && <div className="text-muted small">{item.employee.department.name}</div>}
+                              <div className="fw-medium text-dark d-flex align-items-center gap-1 flex-wrap">
+                                <span>{display.employee.first_name} {display.employee.last_name}</span>
+                                {display.isLastUser && (
+                                  <Badge bg="light" text="secondary" className="border fw-normal" style={{ fontSize: '0.68rem' }}>
+                                    Son Kullanıcı
+                                  </Badge>
+                                )}
+                              </div>
+                              {display.employee.department && <div className="text-muted small">{display.employee.department.name}</div>}
                             </div>
                           </div>
                         ) : (
                           <span className="text-muted">Atanmamış</span>
                         )}
                       </td>
-                      <td>{item.employee?.work_information?.company_name || item.employee?.employee_work_information?.[0]?.company?.name || '-'}</td>
+                      <td>{getCompanyName(display?.employee)}</td>
                       <td>{item.device_type}</td>
                       <td>{item.brand} {item.model}</td>
                       <td>{item.serial_number || '-'}</td>
-                      <td>{item.assignment_date ? new Date(item.assignment_date).toLocaleDateString('tr-TR') : '-'}</td>
+                      <td>
+                        <div>{display?.assignmentDate ? new Date(display.assignmentDate).toLocaleDateString('tr-TR') : '-'}</div>
+                        {display?.returnDate && (
+                          <div className="text-muted small">
+                            İade: {new Date(display.returnDate).toLocaleDateString('tr-TR')}
+                          </div>
+                        )}
+                      </td>
                       <td>
                         <Badge bg={getStatusBadgeVariant(item.status)}>
                           {getStatusText(item.status)}
@@ -296,7 +353,8 @@ const InventoryReportPage = () => {
                         </Button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </Table>
               

@@ -87,6 +87,12 @@ export const translateErrorMessage = (error: string): string => {
       'Bitiş tarihi başlangıç tarihinden önce olamaz',
     'invalid employee grade start date':
       'Geçersiz grade başlangıç tarihi',
+
+    // Inventory errors
+    'serial number is currently assigned to another employee':
+      'Bu seri numarasına sahip cihaz şu anda başka bir çalışana zimmetli',
+    'inventory item with this serial number already exists':
+      'Bu seri numarasına sahip başka bir cihaz zaten mevcut',
   };
 
   // Önce tam eşleşme ara (büyük/küçük harf duyarlı olmadan)
