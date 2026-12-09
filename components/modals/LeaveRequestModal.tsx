@@ -74,12 +74,18 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
     }
   }, [show, leaveRequest, isEdit, leaveTypes]);
 
+  const lastCalcParams = useRef<string>('');
+
   // Handle fresh form initialization completely separately
   useEffect(() => {
     if (show && !isEdit) {
       const today = new Date();
-      const todayStr = today.toISOString().split('T')[0];
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const todayStr = `${yyyy}-${mm}-${dd}`;
       
+      lastCalcParams.current = '';
       setFormData({
         leaveTypeId: '',
         startDate: todayStr,
@@ -95,10 +101,12 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
     }
   }, [show, isEdit]);
 
-  const lastCalcParams = useRef<string>('');
-
   useEffect(() => {
-    if (!show || !formData.startDate) return;
+    if (!show) {
+      lastCalcParams.current = '';
+      return;
+    }
+    if (!formData.startDate) return;
 
     const paramKey = hasFixedLimit 
       ? `fixed|${formData.startDate}|${limitAmount}|${formData.isStartDateFullDay}|${formData.isFinishDateFullDay}`
@@ -108,6 +116,8 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
     
     // Only set as fetched if we actually have enough data to calculate
     if (!hasFixedLimit && !formData.endDate) return;
+
+    let isCancelled = false;
 
     const calculateDatesOrDays = async () => {
       lastCalcParams.current = paramKey;
@@ -121,6 +131,8 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
             formData.isStartDateFullDay,
             formData.isFinishDateFullDay
           );
+
+          if (isCancelled) return;
           
           if (response.data && response.data.end_date) {
             const newEndDateStr = response.data.end_date.split('T')[0];
@@ -140,6 +152,8 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
             formData.isStartDateFullDay,
             formData.isFinishDateFullDay
           );
+
+          if (isCancelled) return;
           
           if (response.data && response.data.working_days !== undefined) {
             setCalculatedDays(response.data.working_days);
@@ -148,6 +162,7 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
           }
         }
       } catch (error) {
+        if (isCancelled) return;
         setCalculatedDays(0);
         if (formData.startDate && formData.endDate && !hasFixedLimit) {
           const startDate = new Date(formData.startDate);
@@ -163,6 +178,10 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
     };
     
     calculateDatesOrDays();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [formData.startDate, formData.endDate, formData.isStartDateFullDay, formData.isFinishDateFullDay, formData.leaveTypeId, hasFixedLimit, limitAmount, show]);
 
   const fetchLeaveTypes = async () => {
@@ -316,8 +335,8 @@ const LeaveRequestModal: React.FC<LeaveRequestModalProps> = ({
                   setFormData(prev => ({
                     ...prev,
                     leaveTypeId: newLeaveTypeId,
-                    // Eğer limit yoksa endDate'i startDate'e eşitle
-                    ...(!newHasFixedLimit ? { endDate: prev.startDate } : {})
+                    // Yalnızca sabit limitli bir izin türünden limitsiz bir türe geçildiğinde otomatik hesaplanan bitiş tarihini sıfırla
+                    ...(hasFixedLimit && !newHasFixedLimit ? { endDate: prev.startDate } : {})
                   }));
 
                   if (fieldErrors.leaveTypeId) {
