@@ -23,11 +23,15 @@ class KspeakerService {
         return process.env.NEXT_PUBLIC_KSPEAKER_BASE_URL || 'https://kartezya-ai.up.railway.app';
     }
 
-    private get headers() {
-        return {
-            'Content-Type': 'application/json',
-            'x-api-key': process.env.NEXT_PUBLIC_KSPEAKER_API_KEY || ''
-        };
+    // KSpeaker authorizes voucher calls with the user's Kartezya HR token and
+    // checks its roles (ADMIN, HR), so no API key is sent from the browser.
+    private get headers(): Record<string, string> {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        const token = typeof window !== 'undefined' ? localStorage.getItem('hr_auth_token') : null;
+        if (token) {
+            headers.Authorization = `Bearer ${token}`;
+        }
+        return headers;
     }
 
     async getVouchers(page = 1, limit = 100): Promise<KspeakerVoucherResponse> {

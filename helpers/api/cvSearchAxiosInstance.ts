@@ -6,9 +6,18 @@ const cvSearchAxiosInstance = axios.create({
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    'X-API-Key': process.env.NEXT_PUBLIC_CV_API_KEY || '',
   },
   timeout: 60000, // CV processing can take time
+})
+
+// CV Search authorizes calls with the user's Kartezya HR token and checks
+// its roles (ADMIN, HR, TEAM_LEADER), so no API key is sent from the browser.
+cvSearchAxiosInstance.interceptors.request.use((config) => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('hr_auth_token') : null
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
 })
 
 export default cvSearchAxiosInstance
